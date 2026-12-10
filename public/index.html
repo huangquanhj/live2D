@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live2D Studio — 单图自动拆层与循环动作舞台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='13' font-weight='700' fill='%23fff'%3EL2%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="上传一张角色立绘，通过 Nano Banana 3 与 live2d-forge 全自动拆层绑定，并在纯浏览器 WebGPU/WebGL2 中实时播放抖肩舞等循环动作模板。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/studio.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">L2</span>
+        <div class="brand-copy">
+          <h1>Live2D Studio</h1>
+          <span class="brand-sub">单图自动拆层 · 纯浏览器实时驱动</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="rendererBadge" class="status-chip" title="当前浏览器图形渲染后端">渲染引擎加载中…</span>
+        <button id="btnImportK2d" class="btn btn-ghost" type="button" title="直接导入本地 .k2d 或 .l2d.json 模型包">导入模型</button>
+        <input id="inputImportK2d" type="file" accept=".k2d,.json" hidden />
+        <button id="btnOpenKeyModal" class="btn btn-outline" type="button">
+          <span id="keyStatusDot" class="key-dot"></span>
+          <span>API 设置</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workbench -->
+    <main class="workbench">
+      <!-- Stage Area -->
+      <section class="stage-column" aria-label="角色预览舞台">
+        <div id="stageSurface" class="stage-surface bg-paper">
+          <canvas id="stageCanvas"></canvas>
+
+          <!-- Loading / Empty Overlay -->
+          <div id="stageOverlay" class="stage-overlay">
+            <div class="spinner"></div>
+            <p id="stageOverlayText">正在加载演示角色…</p>
+          </div>
+
+          <!-- Top-Left Character Info Bar -->
+          <div class="stage-hud-top">
+            <div class="char-meta">
+              <strong id="activeCharName">孔雀石 · 官方 NB3 演示</strong>
+              <span id="activeCharStats" class="char-stats">53 层 · 2048×2048</span>
+            </div>
+            <div class="stage-tools">
+              <div class="backdrop-switcher" role="group" aria-label="切换舞台背景">
+                <button class="bg-dot active" data-bg="bg-paper" title="暖纸白背景" type="button"></button>
+                <button class="bg-dot" data-bg="bg-slate" title="摄影棚灰背景" type="button"></button>
+                <button class="bg-dot" data-bg="bg-chroma" title="绿幕背景（便于录屏抠像）" type="button"></button>
+              </div>
+              <button id="btnResetView" class="icon-btn" type="button" title="重置视角与缩放">重置视角</button>
+              <a id="btnDownloadK2d" class="icon-btn" href="#" download title="下载当前 .k2d 模型包">导出 .k2d</a>
+              <a id="btnDownloadPsd" class="icon-btn hidden" href="#" download title="下载 2K 分层 PSD 源文件">导出 PSD</a>
+            </div>
+          </div>
+
+          <!-- Subtle Stage Hint -->
+          <div class="stage-hint">移动鼠标跟随视线 · 点击角色弹跳 · 拖拽晃动 · 滚轮缩放</div>
+        </div>
+
+        <!-- Motion & Expression Dock (Zero individual parameter sliders!) -->
+        <div class="motion-dock">
+          <div class="dock-row">
+            <div class="dock-label">循环动作模板</div>
+            <div id="motionPresetList" class="motion-grid" role="radiogroup" aria-label="循环动作模板"></div>
+          </div>
+
+          <div class="dock-row dock-row-secondary">
+            <div class="dock-group">
+              <span class="dock-label-sm">表情叠加</span>
+              <div id="expressionList" class="chip-row" role="radiogroup" aria-label="表情预设"></div>
+            </div>
+
+            <div class="dock-group dock-toggles">
+              <button id="btnBeatAudio" class="toggle-chip" type="button" aria-pressed="false" title="为舞蹈模板开启轻量节拍鼓点">
+                节拍伴奏
+              </button>
+              <button id="btnMouseFollow" class="toggle-chip active" type="button" aria-pressed="true" title="是否叠加鼠标视线与头部跟随">
+                鼠标跟随
+              </button>
+              <button id="btnMicSync" class="toggle-chip" type="button" aria-pressed="false" title="使用麦克风声音实时驱动角色口型">
+                麦克风口型
+              </button>
+              <div class="speed-pills" role="group" aria-label="动作节奏速度">
+                <button class="speed-pill" data-speed="0.75" type="button">0.75×</button>
+                <button class="speed-pill active" data-speed="1" type="button">1×</button>
+                <button class="speed-pill" data-speed="1.25" type="button">1.25×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Upload + Pipeline + Character Library -->
+      <aside class="studio-rail">
+        <!-- Upload & Generate Card -->
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>上传立绘自动生成</h2>
+            <span class="section-tag">NB3 精细拆层</span>
+          </div>
+
+          <form id="uploadForm" class="upload-form">
+            <label id="dropZone" class="drop-zone" for="inputPortrait">
+              <input id="inputPortrait" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              <div id="dropPlaceholder" class="drop-placeholder">
+                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                  <path d="M12 16V4m0 0-4 4m4-4 4 4" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round" />
+                </svg>
+                <span class="drop-title">拖入或点击上传立绘</span>
+                <span class="drop-sub">支持 PNG / JPG / WebP · 建议正面半身或全身图</span>
+              </div>
+              <div id="dropPreview" class="drop-preview hidden">
+                <img id="previewImg" alt="待生成立绘预览" />
+                <div class="preview-meta">
+                  <span id="previewFilename" class="preview-name"></span>
+                  <button id="btnClearFile" class="link-btn" type="button">更换图片</button>
+                </div>
+              </div>
+            </label>
+
+            <div class="form-row">
+              <input id="inputCharName" class="text-input" type="text" maxlength="50" placeholder="角色名称（可选，默认使用文件名）" />
+            </div>
+
+            <div class="form-options">
+              <label class="checkbox-row">
+                <input id="chkVlmAudit" type="checkbox" checked />
+                <span>启用 VLM 自动质检（过滤遮挡/穿模瑕疵）</span>
+              </label>
+            </div>
+
+            <button id="btnGenerate" class="btn btn-primary btn-block" type="submit" disabled>
+              一键拆层并生成 Live2D
+            </button>
+
+            <p id="uploadHint" class="form-hint">
+              通过 Nano Banana 3 云端拆出 35~60 个像素对齐图层并自动绑定骨骼，生成后纯浏览器 60fps 播放，无需本地显卡。
+            </p>
+          </form>
+
+          <!-- Active Job Progress Panel -->
+          <div id="jobPanel" class="job-panel hidden" aria-live="polite">
+            <div class="job-header">
+              <div>
+                <strong id="jobTitle">正在编译角色…</strong>
+                <span id="jobElapsed" class="job-elapsed">00:00</span>
+              </div>
+              <button id="btnCancelJob" class="link-btn danger" type="button">取消</button>
+            </div>
+
+            <div class="progress-track">
+              <div id="jobProgressBar" class="progress-fill" style="width: 5%"></div>
+            </div>
+
+            <ol id="jobSteps" class="job-steps">
+              <li data-stage="prep">1. 抠图预处理与构图检查</li>
+              <li data-stage="decompose">2. Nano Banana 3 精细多层拆解</li>
+              <li data-stage="build">3. 自动骨骼 / 发流物理 / 口型绑定</li>
+              <li data-stage="verify">4. 28 项完整性自动质检与打包</li>
+            </ol>
+
+            <p id="jobErrorBox" class="job-error hidden"></p>
+
+            <details class="log-details">
+              <summary>查看编译日志</summary>
+              <pre id="jobLogOutput" class="job-log"></pre>
+            </details>
+          </div>
+        </section>
+
+        <!-- Character Library -->
+        <section class="rail-section rail-library">
+          <div class="section-head">
+            <h2>角色库</h2>
+            <span id="modelCount" class="section-count">1 个角色</span>
+          </div>
+          <ul id="modelList" class="model-list"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- API Key Settings Modal (BYOK + Server .env status) -->
+  <div id="keyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="keyModalTitle">Gemini API（Nano Banana 3）设置</h3>
+        <button id="btnCloseKeyModal" class="modal-close" type="button" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="serverKeyNotice" class="info-banner"></div>
+
+        <label class="field-label" for="inputApiKey">临时填写 / 覆盖个人 GEMINI_API_KEY（BYOK）</label>
+        <input id="inputApiKey" class="text-input mono" type="password" autocomplete="off" placeholder="AIza..." />
+        <p class="field-help">
+          Key 仅保存在当前浏览器会话（<code>sessionStorage</code>）并在提交拆层任务时通过请求头安全透传给后端进程，<strong>不会写入服务器磁盘或日志</strong>。
+          需要开通付费层的 Gemini API（模型 <code>gemini-nano-banana-3</code>）。
+        </p>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btnClearKey" class="btn btn-ghost" type="button">清除浏览器 Key</button>
+        <button id="btnSaveKey" class="btn btn-primary" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

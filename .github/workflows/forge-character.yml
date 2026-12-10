@@ -1,0 +1,93 @@
+name: Forge 53-Layer Live2D Model (.k2d)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_url:
+        description: "角色立绘直链 URL（PNG/JPG/WebP）"
+        required: true
+        type: string
+      char_name:
+        description: "角色显示名称"
+        required: true
+        type: string
+      vlm_mode:
+        description: "VLM 自动质检（auto 或 off）"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - off
+
+permissions:
+  contents: write
+
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install live2d-forge binary
+        run: node scripts/install-forge.mjs
+
+      - name: Download portrait and compile .k2d via Nano Banana 3
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          CHAR_NAME: ${{ inputs.char_name }}
+          VLM_MODE: ${{ inputs.vlm_mode }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Missing GEMINI_API_KEY secret in repository Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+          mkdir -p /tmp/forge_job public/models
+          curl -fsSL "$IMAGE_URL" -o /tmp/forge_job/input.png
+          CHAR_ID="gh_$(date +%s)"
+          ./bin/live2d-forge run /tmp/forge_job/input.png -o "public/models/${CHAR_ID}.k2d" --backend nb3 --work-dir /tmp/forge_job/work --vlm "$VLM_MODE"
+          PROBE=$(./bin/live2d-forge probe "public/models/${CHAR_ID}.k2d")
+          echo "$PROBE"
+          SIZE=$(stat -c%s "public/models/${CHAR_ID}.k2d")
+          node -e '
+            const fs = require("fs");
+            const p = "public/models/manifest.json";
+            const m = JSON.parse(fs.readFileSync(p, "utf8"));
+            const probe = process.env.PROBE || "";
+            const layers = Number((probe.match(/layers=(\d+)/) || [])[1]) || 40;
+            const res = (probe.match(/\((\d+x\d+)\)/) || [])[1] || "2048x2048";
+            m.models.unshift({
+              id: process.env.CHAR_ID,
+              name: process.env.CHAR_NAME,
+              createdAt: new Date().toISOString(),
+              isDemo: false,
+              format: "k2d",
+              layers,
+              resolution: res,
+              pipeline: "nb3",
+              sizeBytes: Number(process.env.SIZE),
+              hasPsd: false,
+              hasThumb: false,
+              k2dUrl: "./models/" + process.env.CHAR_ID + ".k2d",
+              psdUrl: null,
+              thumbUrl: null,
+              zoom: 1.1,
+              offsetY: 40
+            });
+            fs.writeFileSync(p, JSON.stringify(m, null, 2) + "\n");
+          ' CHAR_ID="$CHAR_ID" PROBE="$PROBE" SIZE="$SIZE"
+
+      - name: Commit compiled .k2d model and trigger Pages redeploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/models/
+          git commit -m "feat(models): forge ${{ inputs.char_name }} via live2d-forge NB3"
+          git push

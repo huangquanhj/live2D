@@ -1,0 +1,20 @@
+{
+  "name": "live2d-studio-nb3",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Single-image to Live2D Studio powered by live2d-forge (Nano Banana 3) and pure-browser WebGPU/WebGL2 playback with one-click looping motion templates",
+  "scripts": {
+    "setup": "node scripts/install-forge.mjs",
+    "dev": "node --watch server/index.mjs",
+    "start": "node server/index.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
