@@ -709,7 +709,14 @@ function setupUploadAndModals() {
 
     el.btnGenerate.disabled = true;
 
-    if (state.runtimeMode === 'pages') {
+    const useBrowserPipeline = state.runtimeMode === 'pages' || !state.config.binaryReady;
+    if (useBrowserPipeline) {
+      if (!getByokKey()) {
+        el.btnGenerate.disabled = false;
+        openKeyModal();
+        showToast('当前未安装本地 live2d-forge 引擎，请在「API 设置」填写 Key 使用浏览器直连拆层');
+        return;
+      }
       await runDirectBrowserJob();
       return;
     }
@@ -736,8 +743,8 @@ function setupUploadAndModals() {
   });
 
   el.btnCancelJob.addEventListener('click', async () => {
-    if (state.runtimeMode === 'pages') {
-      if (state.activeAbortCtrl) state.activeAbortCtrl.abort();
+    if (state.activeAbortCtrl) {
+      state.activeAbortCtrl.abort();
       return;
     }
     if (!state.activeJobId) return;
