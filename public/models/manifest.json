@@ -1,8 +1,367 @@
 {
   "models": [
     {
+      "id": "example_feng_baobao",
+      "name": "冯宝宝 · 机能潮搭",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 768,
+      "height": 1024,
+      "layersCount": 2,
+      "resolution": "768x1024",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 287916,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_feng_baobao/thumb.webp",
+      "sourceUrl": "./models/example_feng_baobao/fg.webp",
+      "zoom": 1.04,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.525,
+          0.145
+        ],
+        "faceRadius": [
+          0.125,
+          0.115
+        ],
+        "neckPivot": [
+          0.53,
+          0.285
+        ],
+        "leftEye": [
+          0.47,
+          0.135,
+          0.04,
+          0.022
+        ],
+        "rightEye": [
+          0.578,
+          0.132,
+          0.04,
+          0.022
+        ],
+        "mouth": [
+          0.532,
+          0.193,
+          0.032,
+          0.015
+        ]
+      },
+      "layers": [
+        {
+          "role": "background",
+          "url": "./models/example_feng_baobao/bg.webp"
+        },
+        {
+          "role": "character",
+          "url": "./models/example_feng_baobao/fg.webp"
+        }
+      ]
+    },
+    {
+      "id": "example_nezuko",
+      "name": "祢豆子 · 紫藤和风",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 768,
+      "height": 1024,
+      "layersCount": 2,
+      "resolution": "768x1024",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 297834,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_nezuko/thumb.webp",
+      "sourceUrl": "./models/example_nezuko/fg.webp",
+      "zoom": 1.04,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.505,
+          0.175
+        ],
+        "faceRadius": [
+          0.14,
+          0.125
+        ],
+        "neckPivot": [
+          0.545,
+          0.31
+        ],
+        "leftEye": [
+          0.44,
+          0.18,
+          0.046,
+          0.03
+        ],
+        "rightEye": [
+          0.562,
+          0.155,
+          0.046,
+          0.03
+        ],
+        "mouth": [
+          0.515,
+          0.232,
+          0.04,
+          0.016
+        ],
+        "lockMouth": true
+      },
+      "layers": [
+        {
+          "role": "background",
+          "url": "./models/example_nezuko/bg.webp"
+        },
+        {
+          "role": "character",
+          "url": "./models/example_nezuko/fg.webp"
+        }
+      ]
+    },
+    {
+      "id": "example_tomie",
+      "name": "富江 · 月夜山茶",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 768,
+      "height": 1024,
+      "layersCount": 2,
+      "resolution": "768x1024",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 229478,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_tomie/thumb.webp",
+      "sourceUrl": "./models/example_tomie/fg.webp",
+      "zoom": 1.04,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.505,
+          0.145
+        ],
+        "faceRadius": [
+          0.13,
+          0.115
+        ],
+        "neckPivot": [
+          0.555,
+          0.285
+        ],
+        "leftEye": [
+          0.44,
+          0.152,
+          0.042,
+          0.024
+        ],
+        "rightEye": [
+          0.545,
+          0.118,
+          0.042,
+          0.024
+        ],
+        "mouth": [
+          0.518,
+          0.197,
+          0.042,
+          0.018
+        ]
+      },
+      "layers": [
+        {
+          "role": "background",
+          "url": "./models/example_tomie/bg.webp"
+        },
+        {
+          "role": "character",
+          "url": "./models/example_tomie/fg.webp"
+        }
+      ]
+    },
+    {
+      "id": "example_misa",
+      "name": "弥海砂 · 霓虹哥特",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 768,
+      "height": 1024,
+      "layersCount": 2,
+      "resolution": "768x1024",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 306362,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_misa/thumb.webp",
+      "sourceUrl": "./models/example_misa/fg.webp",
+      "zoom": 1.04,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.495,
+          0.165
+        ],
+        "faceRadius": [
+          0.13,
+          0.115
+        ],
+        "neckPivot": [
+          0.555,
+          0.285
+        ],
+        "leftEye": [
+          0.425,
+          0.175,
+          0.042,
+          0.024
+        ],
+        "rightEye": [
+          0.535,
+          0.135,
+          0.042,
+          0.024
+        ],
+        "mouth": [
+          0.515,
+          0.212,
+          0.04,
+          0.02
+        ]
+      },
+      "layers": [
+        {
+          "role": "background",
+          "url": "./models/example_misa/bg.webp"
+        },
+        {
+          "role": "character",
+          "url": "./models/example_misa/fg.webp"
+        }
+      ]
+    },
+    {
+      "id": "example_hisoka",
+      "name": "西索 · 扑克魔术师",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 682,
+      "height": 1024,
+      "layersCount": 1,
+      "resolution": "682x1024",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 151712,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_hisoka/thumb.webp",
+      "sourceUrl": "./models/example_hisoka/fg.webp",
+      "zoom": 1.05,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.475,
+          0.148
+        ],
+        "faceRadius": [
+          0.135,
+          0.115
+        ],
+        "neckPivot": [
+          0.555,
+          0.28
+        ],
+        "leftEye": [
+          0.405,
+          0.148,
+          0.04,
+          0.02
+        ],
+        "rightEye": [
+          0.495,
+          0.118,
+          0.042,
+          0.02
+        ],
+        "mouth": [
+          0.475,
+          0.193,
+          0.045,
+          0.018
+        ]
+      },
+      "layers": [
+        {
+          "role": "character",
+          "url": "./models/example_hisoka/fg.webp"
+        }
+      ]
+    },
+    {
+      "id": "example_haibara",
+      "name": "灰原哀 · 研究所白大褂",
+      "createdAt": "2026-12-10T01:55:00.000Z",
+      "isDemo": true,
+      "format": "portrait-25d",
+      "width": 1024,
+      "height": 889,
+      "layersCount": 1,
+      "resolution": "1024x889",
+      "pipeline": "isnet-anime-2.5d",
+      "sizeBytes": 131012,
+      "hasPsd": false,
+      "hasThumb": true,
+      "thumbUrl": "./models/example_haibara/thumb.webp",
+      "sourceUrl": "./models/example_haibara/fg.webp",
+      "zoom": 1.05,
+      "offsetY": 0,
+      "rig": {
+        "faceCenter": [
+          0.495,
+          0.43
+        ],
+        "faceRadius": [
+          0.22,
+          0.195
+        ],
+        "neckPivot": [
+          0.495,
+          0.63
+        ],
+        "leftEye": [
+          0.395,
+          0.465,
+          0.072,
+          0.038
+        ],
+        "rightEye": [
+          0.59,
+          0.465,
+          0.072,
+          0.038
+        ],
+        "mouth": [
+          0.5,
+          0.58,
+          0.032,
+          0.016
+        ]
+      },
+      "layers": [
+        {
+          "role": "character",
+          "url": "./models/example_haibara/fg.webp"
+        }
+      ]
+    },
+    {
       "id": "demo-malachite-nb3",
-      "name": "孔雀石 · 官方 NB3 演示",
+      "name": "孔雀石 · 官方 NB3 53层",
       "createdAt": "2026-12-09T00:00:00.000Z",
       "isDemo": true,
       "format": "k2d",

@@ -285,17 +285,26 @@ async function loadModel(model) {
     revokeDownloadUrl();
 
     let player;
-    if (model.format === 'nb3-layered') {
-      player = await LayeredLive2DPlayer.fromBundle(el.canvas, model, { baseOffsetY: 14 });
-      player.view.zoom = 1.05;
+    if (model.format === 'nb3-layered' || model.format === 'portrait-25d') {
+      player = await LayeredLive2DPlayer.fromBundle(el.canvas, model, {
+        baseOffsetY: typeof model.offsetY === 'number' ? model.offsetY : 0,
+        zoom: typeof model.zoom === 'number' ? model.zoom : 1.04,
+      });
+      player.view.zoom = typeof model.zoom === 'number' ? model.zoom : 1.04;
       player.view.x = 0;
       player.view.y = player.baseOffsetY;
 
-      const blob = new Blob([JSON.stringify(model)], { type: 'application/json' });
-      state.downloadBlobUrl = URL.createObjectURL(blob);
-      el.btnDownloadK2d.href = state.downloadBlobUrl;
-      el.btnDownloadK2d.download = `${model.name}.l2d.json`;
-      el.btnDownloadK2d.textContent = '导出模型';
+      if (model.format === 'portrait-25d' && model.sourceUrl) {
+        el.btnDownloadK2d.href = model.sourceUrl;
+        el.btnDownloadK2d.download = `${model.name}.png`;
+        el.btnDownloadK2d.textContent = '下载原图';
+      } else {
+        const blob = new Blob([JSON.stringify(model)], { type: 'application/json' });
+        state.downloadBlobUrl = URL.createObjectURL(blob);
+        el.btnDownloadK2d.href = state.downloadBlobUrl;
+        el.btnDownloadK2d.download = `${model.name}.l2d.json`;
+        el.btnDownloadK2d.textContent = '导出模型';
+      }
       el.btnDownloadPsd.classList.add('hidden');
     } else {
       let bytes;

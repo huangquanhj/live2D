@@ -65,13 +65,22 @@ export class ModelStore {
   }
 
   _getDemoModels() {
+    const manifestPath = path.join(this.rootDir, 'public', 'models', 'manifest.json');
+    if (fs.existsSync(manifestPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+        if (Array.isArray(parsed.models) && parsed.models.length > 0) {
+          return parsed.models;
+        }
+      } catch {}
+    }
     const demos = [];
     const samplePath = path.join(this.demoDir, 'r1999_malachite_nb3.k2d');
     if (fs.existsSync(samplePath)) {
       const info = this.probeK2d(samplePath);
       demos.push({
         id: 'demo-malachite-nb3',
-        name: '孔雀石 · 官方 NB3 演示',
+        name: '孔雀石 · 官方 NB3 53层',
         createdAt: '2026-12-09T00:00:00.000Z',
         isDemo: true,
         layers: info.layers ?? 53,
@@ -80,7 +89,7 @@ export class ModelStore {
         sizeBytes: info.sizeBytes,
         hasPsd: false,
         hasThumb: false,
-        k2dUrl: '/demo/r1999_malachite_nb3.k2d',
+        k2dUrl: './demo/r1999_malachite_nb3.k2d',
         psdUrl: null,
         thumbUrl: null,
         zoom: 1.14,
