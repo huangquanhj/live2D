@@ -58,30 +58,49 @@ function compileShader(gl, type, src) {
   return sh;
 }
 
-function loadBitmap(dataUrl) {
+function loadBitmap(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to decode layer image'));
-    img.src = dataUrl;
+    img.onerror = () => reject(new Error(`Failed to decode layer image: ${src.slice(0, 64)}`));
+    img.src = src;
   });
 }
 
 // Build an alpha-trimmed triangulated grid mesh in normalized canvas space [0..W, 0..H]
-function buildLayerGrid(img, W, H, gridStep) {
+function buildLayerGrid(img, W, H, gridStep, fullQuad = false) {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0, W, H);
+
+  if (fullQuad) {
+    const rest = new Float32Array([0, 0, W, 0, 0, H, W, H]);
+    const pos = new Float32Array(rest);
+    const uv = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
+    const idx = new Uint16Array([0, 1, 2, 1, 3, 2]);
+    return {
+      canvas: c,
+      rest,
+      pos,
+      uv,
+      idx,
+      nv: 4,
+      count: 6,
+      bbox: { minX: 0, minY: 0, maxX: W, maxY: H },
+    };
+  }
+
   const data = ctx.getImageData(0, 0, W, H).data;
 
-  // Clean stray low-alpha trace pixels (alpha < 16)
+  // Clean stray low-alpha trace pixels (alpha < 12)
   let minX = W, minY = H, maxX = 0, maxY = 0;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const idx = (y * W + x) * 4 + 3;
-      if (data[idx] < 16) {
+      if (data[idx] < 12) {
         data[idx] = 0;
       } else {
         if (x < minX) minX = x;
@@ -104,11 +123,11 @@ function buildLayerGrid(img, W, H, gridStep) {
 
   const spanW = maxX - minX;
   const spanH = maxY - minY;
-  let nx = Math.max(6, Math.ceil(spanW / gridStep));
-  let ny = Math.max(6, Math.ceil(spanH / gridStep));
+  let nx = Math.max(8, Math.ceil(spanW / gridStep));
+  let ny = Math.max(8, Math.ceil(spanH / gridStep));
   while ((nx + 1) * (ny + 1) > 60000) {
-    nx = Math.max(4, Math.floor(nx * 0.8));
-    ny = Math.max(4, Math.floor(ny * 0.8));
+    nx = Math.max(6, Math.floor(nx * 0.85));
+    ny = Math.max(6, Math.floor(ny * 0.85));
   }
 
   const nv = (nx + 1) * (ny + 1);
@@ -179,8 +198,9 @@ export class LayeredLive2DPlayer {
     this.width = bundle.width;
     this.height = bundle.height;
     this.rig = bundle.rig;
-    this.baseOffsetY = typeof opts.baseOffsetY === 'number' ? opts.baseOffsetY : 16;
-    this.view = { x: 0, y: this.baseOffsetY, zoom: 1.05 };
+    this.hasBackground = parts.some((p) => p.role === 'background');
+    this.baseOffsetY = typeof opts.baseOffsetY === 'number' ? opts.baseOffsetY : 0;
+    this.view = { x: 0, y: this.baseOffsetY, zoom: opts.zoom || 1.04 };
     this.k2d = { model: { layers: parts } };
 
     this._params = {};
@@ -234,15 +254,19 @@ export class LayeredLive2DPlayer {
 
     const W = bundle.width || 1024;
     const H = bundle.height || 1024;
-    const order = ['back_hair', 'body', 'face', 'front_hair'];
+    const order = ['background', 'back_hair', 'body', 'character', 'face', 'front_hair'];
     const parts = [];
 
     for (const role of order) {
       const layer = (bundle.layers || []).find((l) => l.role === role);
-      if (!layer || !layer.dataUrl) continue;
-      const img = await loadBitmap(layer.dataUrl);
-      const step = role === 'face' ? Math.max(10, Math.round(W / 76)) : Math.max(14, Math.round(W / 54));
-      const mesh = buildLayerGrid(img, W, H, step);
+      const src = layer && (layer.dataUrl || layer.url);
+      if (!src) continue;
+      const img = await loadBitmap(src);
+      const isBg = role === 'background';
+      const step = role === 'face' || role === 'character'
+        ? Math.max(9, Math.round(W / 84))
+        : Math.max(14, Math.round(W / 54));
+      const mesh = buildLayerGrid(img, W, H, step, isBg);
       if (!mesh) continue;
 
       const tex = gl.createTexture();
@@ -427,11 +451,27 @@ export class LayeredLive2DPlayer {
     const eyeRPx = [eR[0] * W, eR[1] * H, Math.max(12, eR[2] * W), Math.max(8, eR[3] * H)];
     const mouthPx = [mth[0] * W, mth[1] * H, Math.max(12, mth[2] * W), Math.max(8, mth[3] * H)];
 
+    const lockMouth = Boolean(rig.lockMouth);
     const gl = this.gl;
 
     for (const part of this.parts) {
       const { rest, pos, nv } = part.mesh;
       const role = part.role;
+
+      if (role === 'background') {
+        const bgScale = 1.07 + breath * 0.008;
+        const bgShiftX = (-yawDeg * 0.75 - bodyX * 10 - dragX * 8) * (W / 1024);
+        const bgShiftY = (pitchDeg * 0.55 + bounce * 5 - dragY * 5) * (H / 1024);
+        const cx = W * 0.5;
+        const cy = H * 0.5;
+        for (let i = 0; i < nv; i++) {
+          pos[i * 2] = cx + (rest[i * 2] - cx) * bgScale + bgShiftX;
+          pos[i * 2 + 1] = cy + (rest[i * 2 + 1] - cy) * bgScale + bgShiftY;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, part.posBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
+        continue;
+      }
 
       for (let i = 0; i < nv; i++) {
         let x = rest[i * 2];
@@ -444,20 +484,17 @@ export class LayeredLive2DPlayer {
           continue;
         }
 
-        if (role === 'face') {
-          // Eye blink + gaze shift + smile squint
+        if (role === 'face' || role === 'character') {
           const deformEye = (eye, openAmt) => {
             const dx = (x - eye[0]) / eye[2];
             const dy = (y - eye[1]) / eye[3];
             const r = Math.hypot(dx, dy);
             if (r < 1.55) {
-              // Subtle iris gaze shift inside the eye
               if (r < 0.82) {
                 const gw = (1 - sstep(0.45, 0.82, r));
                 x += gazeX * eye[2] * 0.24 * gw;
                 y -= gazeY * eye[3] * 0.24 * gw;
               }
-              // Smooth eyelid close (never inverts vertical order)
               const closeAmt = clamp(1 - openAmt + eyeSmile * 0.28, 0, 0.91);
               if (closeAmt > 0.005) {
                 const w = 1 - sstep(0.88, 1.55, r);
@@ -469,26 +506,60 @@ export class LayeredLive2DPlayer {
           deformEye(eyeLPx, eyeLOpen);
           deformEye(eyeRPx, eyeROpen);
 
-          // Mouth open & smile curve
-          const mdx = (x - mouthPx[0]) / mouthPx[2];
-          const mdy = (y - mouthPx[1]) / mouthPx[3];
-          const mr = Math.hypot(mdx, mdy);
-          if (mr < 1.45) {
-            const mw = 1 - sstep(0.85, 1.45, mr);
-            if (mouthOpen > 0.01) {
-              const stretch = 1 + mouthOpen * 1.15;
-              y = lerp(y, mouthPx[1] + (y - mouthPx[1]) * stretch + mouthOpen * mouthPx[3] * 0.25, mw);
-              x = lerp(x, mouthPx[0] + (x - mouthPx[0]) * (1 - mouthOpen * 0.12), mw);
-            }
-            if (Math.abs(mouthForm) > 0.05) {
-              // Lift mouth corners slightly on smile
-              const cornerW = clamp(Math.abs(mdx), 0, 1) * mw;
-              y -= mouthForm * mouthPx[3] * 0.26 * cornerW;
+          if (!lockMouth) {
+            const mdx = (x - mouthPx[0]) / mouthPx[2];
+            const mdy = (y - mouthPx[1]) / mouthPx[3];
+            const mr = Math.hypot(mdx, mdy);
+            if (mr < 1.45) {
+              const mw = 1 - sstep(0.85, 1.45, mr);
+              if (mouthOpen > 0.01) {
+                const stretch = 1 + mouthOpen * 1.15;
+                y = lerp(y, mouthPx[1] + (y - mouthPx[1]) * stretch + mouthOpen * mouthPx[3] * 0.25, mw);
+                x = lerp(x, mouthPx[0] + (x - mouthPx[0]) * (1 - mouthOpen * 0.12), mw);
+              }
+              if (Math.abs(mouthForm) > 0.05) {
+                const cornerW = clamp(Math.abs(mdx), 0, 1) * mw;
+                y -= mouthForm * mouthPx[3] * 0.26 * cornerW;
+              }
             }
           }
         }
 
-        // Spherical 2.5D head turn parallax for face / front_hair / back_hair
+        if (role === 'character') {
+          const headW = 1 - sstep(neckY - faceRy * 0.22, neckY + faceRy * 0.38, y);
+
+          if (headW > 0.002) {
+            const ux = clamp((x - faceCx) / (faceRx * 1.55), -1, 1);
+            const uy = clamp((y - faceCy) / (faceRy * 1.6), -1, 1);
+            const r2 = ux * ux + uy * uy;
+            const z = r2 < 1 ? Math.sqrt(1 - r2) : 0;
+            x += faceRx * 0.44 * z * sinY * headW;
+            y -= faceRy * 0.34 * z * sinP * headW;
+          }
+
+          const rFace = Math.hypot((x - faceCx) / (faceRx * 1.15), (y - faceCy) / (faceRy * 1.15));
+          const outerW = sstep(0.95, 1.55, rFace) * (1 - sstep(H * 0.72, H * 0.92, y));
+          if (outerW > 0.002) {
+            const dropW = Math.pow(clamp((y - (faceCy - faceRy * 0.8)) / (H * 0.55), 0, 1), 1.25);
+            x += hairSwayX * faceRx * 0.28 * outerW * dropW;
+            y += hairSwayY * faceRy * 0.10 * outerW * dropW;
+          }
+
+          const [bx, by] = applyBody(x, y);
+          if (headW > 0.002) {
+            const rx = x - neckX;
+            const ry = y - neckY;
+            const hx = neckX + rx * cosHR - ry * sinHR + neckDx;
+            const hy = neckY + rx * sinHR + ry * cosHR + neckDy;
+            pos[i * 2] = lerp(bx, hx, headW);
+            pos[i * 2 + 1] = lerp(by, hy, headW);
+          } else {
+            pos[i * 2] = bx;
+            pos[i * 2 + 1] = by;
+          }
+          continue;
+        }
+
         const ux = clamp((x - faceCx) / (faceRx * 1.45), -1, 1);
         const uy = clamp((y - faceCy) / (faceRy * 1.55), -1, 1);
         const r2 = ux * ux + uy * uy;
@@ -502,12 +573,10 @@ export class LayeredLive2DPlayer {
           const depthMul = 1.18;
           x += faceRx * 0.48 * depthMul * z * sinY;
           y -= faceRy * 0.36 * depthMul * z * sinP;
-          // Hair tip spring sway below crown
           const tipW = Math.pow(clamp((y - (faceCy - faceRy * 0.85)) / (faceRy * 2.2), 0, 1), 1.45);
           x += hairSwayX * faceRx * 0.36 * tipW;
           y += hairSwayY * faceRy * 0.12 * tipW;
         } else if (role === 'back_hair') {
-          // Rear parallax shifts slightly opposite to front features
           x -= faceRx * 0.24 * (0.4 + 0.6 * z) * sinY;
           y += faceRy * 0.16 * (0.4 + 0.6 * z) * sinP;
           const tipW = Math.pow(clamp((y - (faceCy - faceRy * 0.5)) / (H * 0.55), 0, 1), 1.35);
@@ -515,7 +584,6 @@ export class LayeredLive2DPlayer {
           y += hairSwayY * faceRy * 0.14 * tipW;
         }
 
-        // Rotate around neck pivot + follow body translation
         const rx = x - neckX;
         const ry = y - neckY;
         const headFollow = role === 'back_hair' ? 0.65 : 1.0;
@@ -557,8 +625,8 @@ export class LayeredLive2DPlayer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.prog);
 
-    const z = Math.max(0.45, this.view.zoom || 1.05);
-    const halfY = (this.height * 0.54) / z;
+    const z = Math.max(0.45, this.view.zoom || 1.04);
+    const halfY = (this.height * (this.hasBackground ? 0.50 : 0.53)) / z;
     const halfX = halfY * (cssW / cssH);
     const upp = (2 * halfY) / cssH;
     const cx = this.width * 0.5 - (this.view.x || 0) * upp;
@@ -575,7 +643,8 @@ export class LayeredLive2DPlayer {
     gl.uniform4f(this.locs.uCheekR, eR[0], eR[1] + eR[3] * 1.45, eR[2] * 1.15, eR[3] * 0.85);
 
     for (const part of this.parts) {
-      gl.uniform1f(this.locs.uBlush, part.role === 'face' ? blush : 0.0);
+      const allowBlush = part.role === 'face' || part.role === 'character';
+      gl.uniform1f(this.locs.uBlush, allowBlush ? blush : 0.0);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, part.tex);
       gl.bindVertexArray(part.vao);
