@@ -1,0 +1,22 @@
+{
+  "models": [
+    {
+      "id": "demo-malachite-nb3",
+      "name": "孔雀石 · 官方 NB3 演示",
+      "createdAt": "2026-12-09T00:00:00.000Z",
+      "isDemo": true,
+      "format": "k2d",
+      "layers": 53,
+      "resolution": "2048x2048",
+      "pipeline": "nb3",
+      "sizeBytes": 1656047,
+      "hasPsd": false,
+      "hasThumb": false,
+      "k2dUrl": "./demo/r1999_malachite_nb3.k2d",
+      "psdUrl": null,
+      "thumbUrl": null,
+      "zoom": 1.14,
+      "offsetY": 54
+    }
+  ]
+}
